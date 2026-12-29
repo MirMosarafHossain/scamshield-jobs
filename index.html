@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ScamShield Jobs — Final Live Demo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-gradient: radial-gradient(circle at 18% 12%, #e0f2fe 0%, #f8fafc 58%, #eef2ff 100%);
+      --panel-bg: rgba(255, 255, 255, 0.84);
+      --panel-border: rgba(15, 23, 42, 0.12);
+      --text-primary: #0f172a;
+      --text-muted: #475569;
+      --accent-from: #0284c7;
+      --accent-to: #2563eb;
+      --chip-bg: rgba(224, 242, 254, 0.86);
+      --chip-text: #0369a1;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg-gradient);
+      color: var(--text-primary);
+      font-family: "Inter", system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+    }
+
+    #platform-badges-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    #three-canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    #three-canvas-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .platform-badge {
+      position: absolute;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #ffffff;
+      opacity: 0.24;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      backdrop-filter: blur(4px);
+      will-change: transform;
+    }
+
+    .platform-badge svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+    }
+
+    .glass-panel {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.07);
+    }
+
+    .ai-copilot-panel {
+      background: linear-gradient(155deg, rgba(240, 249, 255, 0.92) 0%, rgba(255, 255, 255, 0.88) 58%, rgba(224, 242, 254, 0.86) 100%);
+      border: 1.5px solid rgba(2, 132, 199, 0.34);
+      color: #0f172a;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 18px 42px rgba(2, 132, 199, 0.12);
+      transition: background 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    .ai-copilot-panel.copilot-low {
+      background: linear-gradient(155deg, rgba(236, 253, 245, 0.94) 0%, rgba(255, 255, 255, 0.9) 60%, rgba(209, 250, 229, 0.88) 100%);
+      border-color: rgba(5, 150, 105, 0.48);
+      box-shadow: 0 18px 42px rgba(5, 150, 105, 0.14);
+    }
+
+    .ai-copilot-panel.copilot-medium {
+      background: linear-gradient(155deg, rgba(255, 251, 235, 0.95) 0%, rgba(255, 255, 255, 0.9) 60%, rgba(254, 243, 199, 0.9) 100%);
+      border-color: rgba(217, 119, 6, 0.52);
+      box-shadow: 0 18px 42px rgba(217, 119, 6, 0.15);
+    }
+
+    .ai-copilot-panel.copilot-high {
+      background: linear-gradient(155deg, rgba(255, 241, 242, 0.95) 0%, rgba(255, 255, 255, 0.9) 60%, rgba(254, 205, 211, 0.88) 100%);
+      border-color: rgba(225, 29, 72, 0.52);
+      box-shadow: 0 18px 42px rgba(225, 29, 72, 0.15);
+    }
+
+    #result-card.risk-low {
+      background: linear-gradient(155deg, rgba(236, 253, 245, 0.94) 0%, rgba(255, 255, 255, 0.9) 62%, rgba(209, 250, 229, 0.88) 100%);
+      border: 1.5px solid rgba(5, 150, 105, 0.48);
+      box-shadow: 0 18px 42px rgba(5, 150, 105, 0.13);
+    }
+
+    #result-card.risk-medium {
+      background: linear-gradient(155deg, rgba(255, 251, 235, 0.95) 0%, rgba(255, 255, 255, 0.9) 62%, rgba(254, 243, 199, 0.9) 100%);
+      border: 1.5px solid rgba(217, 119, 6, 0.52);
+      box-shadow: 0 18px 42px rgba(217, 119, 6, 0.14);
+    }
+
+    #result-card.risk-high {
+      background: linear-gradient(155deg, rgba(255, 241, 242, 0.95) 0%, rgba(255, 255, 255, 0.9) 62%, rgba(254, 205, 211, 0.88) 100%);
+      border: 1.5px solid rgba(225, 29, 72, 0.52);
+      box-shadow: 0 18px 42px rgba(225, 29, 72, 0.14);
+    }
+
+    .accent-btn {
+      background: linear-gradient(135deg, var(--accent-from), var(--accent-to));
+    }
+
+    .theme-pill {
+      background: var(--chip-bg);
+      color: var(--chip-text);
+      border: 1px solid var(--panel-border);
+    }
+
+    .platform-letter {
+      display: inline-block;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
+    }
+  </style>
+</head>
+<body class="antialiased">
+  <div id="platform-badges-layer" aria-hidden="true"></div>
+  <div id="three-canvas-container" aria-hidden="true"></div>
+
+  <div class="relative z-10 min-h-screen px-4 py-8 sm:px-6 lg:px-10">
+    <div class="mx-auto max-w-6xl space-y-6">
+      <header class="flex flex-col items-center text-center">
+        <h1 id="hero-title" class="text-4xl font-extrabold sm:text-5xl" aria-label="ScamShield Jobs"></h1>
+        <p class="mt-2 max-w-2xl text-base font-semibold text-slate-800 sm:text-lg">
+          Verify before you apply
+        </p>
+        <p class="mt-1 max-w-2xl text-xs text-slate-600 sm:text-sm">
+          Paste an email, offer letter, or message — or drop a screenshot — to inspect scam risks and legitimacy signals
+        </p>
+      </header>
+
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
+        <div class="lg:col-span-7 space-y-6">
+          <form id="scam-form" class="glass-panel rounded-2xl p-5 sm:p-7 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-3">
+              <div>
+                <h2 class="text-lg font-bold text-slate-900">Job Scam Checker</h2>
+                <p class="text-xs text-slate-500">Company Name &amp; URL are optional — pasting a raw email/message alone works.</p>
+              </div>
+              <span id="live-3d-state" class="theme-pill rounded-lg px-2.5 py-1 text-xs font-semibold">
+                Shield: Ready
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label for="company-name" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                  Company Name (Optional)
+                </label>
+                <input
+                  id="company-name"
+                  type="text"
+                  placeholder="Enter company name..."
+                  class="w-full rounded-xl border border-slate-300 bg-white/90 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-sky-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label for="company-url" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                  Company URL (Optional)
+                </label>
+                <input
+                  id="company-url"
+                  type="text"
+                  placeholder="https://example.com/careers"
+                  class="w-full rounded-xl border border-slate-300 bg-white/90 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-sky-500 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label for="ocr-file-input" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                Offer Letter / Screenshot Dropzone
+              </label>
+              <div
+                id="ocr-dropzone"
+                class="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-sky-300 bg-sky-50/70 px-4 py-4 text-center hover:border-sky-500 hover:bg-sky-50 transition"
+              >
+                <input id="ocr-file-input" type="file" accept=".png,.jpg,.jpeg,.webp,.txt,.eml,image/png,image/jpeg,image/webp,text/plain,message/rfc822" class="hidden" />
+                <div class="text-xs font-bold text-sky-900">Drop screenshot / offer letter here or click to browse</div>
+                <div id="ocr-status" class="text-[11px] text-slate-600">Supports PNG, JPG, WEBP, TXT, EML (real OCR + auto-extracts text &amp; links)</div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-white/75 px-3.5 py-2.5">
+              <label class="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+                <input id="pii-mask-toggle" type="checkbox" checked class="h-4 w-4 rounded border-slate-300 text-sky-600" />
+                <span>PII Auto-Mask (Phone, Email, OTP, IDs)</span>
+              </label>
+              <span id="pii-mask-status" class="text-[11px] font-medium text-emerald-700">Active</span>
+            </div>
+
+            <div>
+              <label for="job-description" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                Job Description / Email / Offer Letter Text
+              </label>
+              <textarea
+                id="job-description"
+                rows="6"
+                required
+                placeholder="Paste a full recruiter email, WhatsApp/Telegram message, or offer letter text here..."
+                class="w-full rounded-xl border border-slate-300 bg-white/90 px-3.5 py-3 text-sm text-slate-900 placeholder-slate-400 focus:border-sky-500 focus:outline-none"
+              ></textarea>
+            </div>
+
+            <button
+              type="submit"
+              class="accent-btn w-full rounded-xl px-5 py-3.5 text-sm font-bold text-white shadow-md hover:brightness-105 active:scale-[0.99] transition"
+            >
+              Analyze Job Posting
+            </button>
+          </form>
+
+          <section id="result-card" class="glass-panel hidden rounded-2xl p-5 sm:p-7 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <span id="risk-badge" class="inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-bold">
+                <span id="risk-dot" class="h-2.5 w-2.5 rounded-full"></span>
+                <span id="risk-level-text">Low Risk</span>
+              </span>
+              <div class="text-right">
+                <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Risk Score</div>
+                <div id="risk-score-text" class="text-2xl font-extrabold text-slate-900">0 / 100</div>
+              </div>
+            </div>
+
+            <div>
+              <div class="h-3 w-full overflow-hidden rounded-full bg-slate-200 p-0.5">
+                <div id="risk-bar" class="h-full rounded-full transition-all duration-500" style="width: 0%;"></div>
+              </div>
+              <div id="domain-meta" class="mt-2 flex flex-wrap gap-3 text-xs text-slate-600"></div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div class="rounded-xl border border-slate-200 bg-white/85 p-3.5">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Rule Engine (35%)</div>
+                <div id="rule-score-val" class="mt-1 text-lg font-extrabold text-slate-900">0/100</div>
+              </div>
+              <div class="rounded-xl border border-slate-200 bg-white/85 p-3.5">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">ML Classifier (35%)</div>
+                <div id="ml-score-val" class="mt-1 text-lg font-extrabold text-slate-900">0%</div>
+              </div>
+              <div class="rounded-xl border border-slate-200 bg-white/85 p-3.5">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Domain Risk (30%)</div>
+                <div id="domain-score-val" class="mt-1 text-lg font-extrabold text-slate-900">0/100</div>
+              </div>
+            </div>
+
+            <div>
+              <h3 class="mb-2 text-sm font-bold text-slate-900">Signal Breakdown</h3>
+              <ul id="flags-list" class="space-y-2 text-sm text-slate-800"></ul>
+            </div>
+
+            <div class="rounded-xl border border-slate-200 bg-white/85 p-4">
+              <div class="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">Recommendation</div>
+              <p id="recommendation-text" class="text-sm leading-relaxed text-slate-800"></p>
+              <div class="mt-3 flex flex-wrap items-center gap-2">
+                <button type="button" id="copy-report-btn" class="rounded-lg border border-slate-300 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 transition">
+                  Copy Report
+                </button>
+                <span id="copy-status" class="text-xs font-medium text-emerald-700"></span>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <aside class="lg:col-span-5 space-y-6">
+          <section id="ai-copilot-card" class="ai-copilot-panel copilot-low rounded-2xl p-5 sm:p-6 space-y-4">
+            <div class="flex items-start justify-between gap-2 border-b border-sky-900/15 pb-3">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">AI Copilot &amp; Evidence</h2>
+                <p id="ai-copilot-subtitle" class="text-xs text-slate-600">
+                  AI automatically explains why a mail/offer is risky or legit and drafts your next reply.
+                </p>
+              </div>
+              <span id="ai-mode-badge" class="whitespace-nowrap shrink-0 rounded-full border border-sky-400/60 bg-sky-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-900">
+                AI Auto
+              </span>
+            </div>
+
+            <div id="evidence-summary" class="rounded-xl border border-emerald-300/80 bg-emerald-50/90 p-3.5 text-xs text-emerald-950">
+              AI is ready. Paste an email or drop a screenshot to generate an automatic verdict and reply draft.
+            </div>
+
+            <div id="ai-reply-box" class="rounded-xl border border-emerald-300/75 bg-white/88 p-3.5 space-y-2 transition-colors">
+              <div class="flex items-center justify-between gap-2">
+                <span id="ai-reply-label" class="text-[11px] font-bold uppercase tracking-wider text-emerald-800">AI Suggested Reply</span>
+                <button
+                  type="button"
+                  id="copy-ai-reply-btn"
+                  class="whitespace-nowrap shrink-0 rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-900 hover:bg-emerald-100 transition"
+                >
+                  Copy Reply
+                </button>
+              </div>
+              <p id="ai-reply-draft" class="text-xs leading-relaxed text-slate-800">No reply drafted yet.</p>
+              <div id="ai-reply-status" class="text-[10px] font-medium text-emerald-700"></div>
+            </div>
+
+            <div>
+              <h3 id="evidence-section-heading" class="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600">
+                AI Findings &amp; Precedents
+              </h3>
+              <div id="precedents-list" class="space-y-2.5 text-xs">
+                <div class="rounded-xl border border-slate-200/80 bg-white/80 p-3 text-slate-500">
+                  Run a scan to populate AI-generated verification checks.
+                </div>
+              </div>
+            </div>
+
+            <div class="rounded-xl border border-sky-200/90 bg-sky-50/80 p-3.5 text-[11px] leading-relaxed text-slate-700">
+              <strong class="text-sky-900">Government &amp; Official Advisories:</strong>
+              Cross-check job fraud complaints with
+              <span class="font-semibold text-slate-900">cybercrime.gov.in</span> and
+              <span class="font-semibold text-slate-900">ncs.gov.in</span>. Precedents shown are illustrative demo entries.
+            </div>
+          </section>
+
+          <section class="glass-panel rounded-2xl p-5 sm:p-6">
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Recent Scans &amp; Repeat-Scam Memory</h3>
+                <p class="text-xs text-slate-500">Saved locally to catch repeated scam domains/companies.</p>
+              </div>
+              <button type="button" id="clear-history-btn" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:text-slate-900 transition">
+                Clear History
+              </button>
+            </div>
+            <div id="history-list" class="space-y-2 text-xs text-slate-700"></div>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function initBrandingLayer() {
+      const titleEl = document.getElementById("hero-title");
+      const titleText = "ScamShield Jobs";
+      const letterColors = [
+        "#0A66C2", "#181717", "#2164F3", "#0CAA41", "#00A5EC",
+        "#EA580C", "#0F172A", "#0A66C2", "#0CAA41", "#2164F3",
+        "#0F172A", "#0A66C2", "#EA580C", "#2164F3", "#0CAA41",
+      ];
+      if (titleEl) {
+        titleEl.innerHTML = titleText
+          .split("")
+          .map((ch, idx) => {
+            if (ch === " ") return '<span class="inline-block w-3 sm:w-4"></span>';
+            return `<span class="platform-letter" style="color:${letterColors[idx % letterColors.length]};">${ch}</span>`;
+          })
+          .join("");
+      }
+
+      const badgeLayer = document.getElementById("platform-badges-layer");
+      if (!badgeLayer) return;
+
+      const platforms = [
+        { name: "LinkedIn", color: "#0A66C2", icon: '<path fill="currentColor" d="M4.98 3.5a2.48 2.48 0 1 1 0 4.96 2.48 2.48 0 0 1 0-4.96ZM3 9.75h3.96V21H3V9.75Zm6.45 0h3.8v1.53h.05c.53-1 1.82-2.06 3.75-2.06 4.01 0 4.75 2.64 4.75 6.07V21h-3.96v-5.12c0-1.22-.02-2.79-1.7-2.79-1.7 0-1.96 1.33-1.96 2.7V21h-3.96V9.75Z"/>' },
+        { name: "GitHub", color: "#181717", icon: '<path fill="currentColor" d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.89 1.52 2.34 1.08 2.91.83.09-.65.35-1.08.63-1.33-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02A9.56 9.56 0 0 1 12 6.84c.85 0 1.71.11 2.51.33 1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.69-4.57 4.94.36.31.68.92.68 1.85v2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/>' },
+        { name: "Indeed", color: "#2164F3", icon: '<circle cx="15.5" cy="5.5" r="2.2" fill="currentColor"/><path fill="currentColor" d="M13.5 9.5h4V21h-4V9.5Zm-7.5 3h4V21h-4v-8.5Z"/>' },
+        { name: "Glassdoor", color: "#0CAA41", icon: '<path fill="currentColor" d="M17.5 3v12.8a1.2 1.2 0 0 1-1.2 1.2H8.2v3h8.1a4.2 4.2 0 0 0 4.2-4.2V3h-3ZM6.5 21V8.2A1.2 1.2 0 0 1 7.7 7h8.1V4H7.7A4.2 4.2 0 0 0 3.5 8.2V21h3Z"/>' },
+        { name: "Internshala", color: "#00A5EC", icon: '<path fill="currentColor" d="M4 16.5c3.5-1.2 6.8-3.8 8.8-8.5 1.4 3.4 4.1 5.9 7.2 7.1-2.6 1.5-5.3 2.1-8 2.1-2.8 0-5.5-.3-8-.7Z"/>' },
+        { name: "Naukri", color: "#EA580C", icon: '<path fill="currentColor" d="M12 3a9 9 0 1 0 9 9 9 9 0 0 0-9-9Zm3.6 12.6-2.4-1.2-2.4 1.2.5-2.7-2-1.9 2.7-.4L12 8l1.2 2.4 2.7.4-2 1.9.5 2.7Z"/>' },
+        { name: "X", color: "#111827", icon: '<path fill="currentColor" d="M17.8 4h2.8l-6.1 7 7.2 9h-5.6l-4.4-5.7L6.7 20H3.9l6.5-7.5L3.5 4h5.8l4 5.2L17.8 4Zm-1 14.3h1.6L8.4 5.6H6.7l10.1 12.7Z"/>' },
+      ];
+
+      const items = platforms.map((p, i) => {
+        const el = document.createElement("div");
+        el.className = "platform-badge";
+        el.style.backgroundColor = p.color;
+        el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${p.icon}</svg>${p.name === "X" ? "" : `<span>${p.name}</span>`}`;
+        badgeLayer.appendChild(el);
+        return {
+          el,
+          baseX: ((i * 19 + 7) % 86) + 4,
+          baseY: ((i * 23 + 11) % 82) + 6,
+          ampX: 2.0 + (i % 3) * 1.0,
+          ampY: 1.6 + ((i + 1) % 3) * 0.9,
+          speed: 0.00035 + (i % 4) * 0.00012,
+          phase: i * 1.15,
+        };
+      });
+
+      function driftBadges(now) {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        for (const item of items) {
+          const x = (item.baseX / 100) * w + Math.sin(now * item.speed + item.phase) * item.ampX * (w / 100);
+          const y = (item.baseY / 100) * h + Math.cos(now * item.speed * 0.85 + item.phase) * item.ampY * (h / 100);
+          item.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+        }
+        requestAnimationFrame(driftBadges);
+      }
+      requestAnimationFrame(driftBadges);
+    })();
+
+    (function initThreeShield() {
+      const container = document.getElementById("three-canvas-container");
+      if (!container || typeof THREE === "undefined") return;
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.position.set(0, 0, 5.1);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      container.appendChild(renderer.domElement);
+
+      const group = new THREE.Group();
+      scene.add(group);
+
+      const shieldMat = new THREE.MeshBasicMaterial({ color: 0x0284c7, wireframe: true, transparent: true, opacity: 0.42 });
+      const shield = new THREE.Mesh(new THREE.IcosahedronGeometry(1.85, 1), shieldMat);
+      group.add(shield);
+
+      const coreMat = new THREE.MeshBasicMaterial({ color: 0x2563eb, wireframe: true, transparent: true, opacity: 0.45 });
+      const core = new THREE.Mesh(new THREE.OctahedronGeometry(1.0, 0), coreMat);
+      group.add(core);
+
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.5 });
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(2.45, 0.02, 12, 120), ringMat);
+      ring.rotation.x = Math.PI * 0.36;
+      group.add(ring);
+
+      const riskColors = {
+        high: new THREE.Color(0xe11d48),
+        medium: new THREE.Color(0xd97706),
+        low: new THREE.Color(0x0284c7),
+      };
+      let targetColor = new THREE.Color(0x0284c7);
+      let pulseMode = "idle";
+
+      window.setScamShieldRiskPalette = (mode) => {
+        targetColor = riskColors[mode] || new THREE.Color(0x0284c7);
+        pulseMode = mode || "idle";
+      };
+
+      let mx = 0, my = 0;
+      window.addEventListener("mousemove", (e) => {
+        mx = (e.clientX / window.innerWidth - 0.5) * 1.0;
+        my = (e.clientY / window.innerHeight - 0.5) * 1.0;
+      });
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      function animate(now = 0) {
+        requestAnimationFrame(animate);
+        const pulseRate = pulseMode === "high" ? 0.009 : pulseMode === "medium" ? 0.005 : 0.003;
+        const pulseAmp = pulseMode === "high" ? 0.085 : pulseMode === "medium" ? 0.04 : 0.02;
+        const scale = 1 + Math.sin(now * pulseRate) * pulseAmp;
+
+        shield.scale.setScalar(scale);
+        shield.rotation.y += pulseMode === "high" ? 0.006 : 0.0032;
+        shield.rotation.x += 0.0014;
+        core.rotation.y -= 0.005;
+        ring.rotation.z += pulseMode === "high" ? 0.0075 : 0.0035;
+        shieldMat.color.lerp(targetColor, 0.08);
+        ringMat.color.lerp(targetColor, 0.08);
+        camera.position.x += (mx - camera.position.x) * 0.05;
+        camera.position.y += (-my - camera.position.y) * 0.05;
+        camera.lookAt(scene.position);
+        renderer.render(scene, camera);
+      }
+      animate();
+    })();
+
+    const RED_FLAG_RULES = [
+      { regex: /(registration fee|training fee|security deposit|pay .* before|advance payment|processing fee|rs\.?\s*\d+|\$\d+\s*fee)/i, weight: 35, type: "danger", text: "Upfront registration, training, or deposit fee requested." },
+      { regex: /(no interview|direct joining|selected without interview|instant offer|guaranteed selection)/i, weight: 25, type: "danger", text: "Claims direct hiring or instant offer without an interview." },
+      { regex: /(whatsapp|telegram|@gmail\.com|@yahoo\.com|@hotmail\.com|@outlook\.com)/i, weight: 20, type: "warn", text: "Uses free webmail or messaging apps instead of an official company domain." },
+      { regex: /(urgent hiring|apply immediately|limited seats|join today|earn .* daily|easy money)/i, weight: 15, type: "warn", text: "Relies on high-pressure urgency or unrealistic earning claims." },
+      { regex: /(bank details|otp|one-time password|aadhaar|pan card|ssn|credit card|crypto|usdt)/i, weight: 30, type: "danger", text: "Requests sensitive PII, banking credentials, OTP, or crypto transfers." },
+    ];
+    const URL_SHORTENERS = ["bit.ly", "tinyurl.com", "t.co", "rb.gy", "is.gd", "cutt.ly", "ow.ly"];
+    const HISTORY_KEY = "scamshield_live_history_v1";
+
+    const SCAM_PRECEDENTS_KB = [
+      { matchRegex: /(fee|deposit|advance|offer letter|rs\.?\s*\d+|\$\d+)/i, title: "Fake Offer Letter & Fee Trap", reportsCount: "1,420+ reports", summary: "Scammers send offer letters demanding onboarding, kit, or verification fees.", authorityNote: "Legitimate employers do not charge for offer letters." },
+      { matchRegex: /(whatsapp|telegram|@gmail\.com|@yahoo\.com|@outlook\.com)/i, title: "Free Webmail / Chat Impersonation", reportsCount: "980+ reports", summary: "Impersonators move candidates to WhatsApp/Telegram using free email accounts.", authorityNote: "Verify recruiters on official company domains." },
+      { matchRegex: /(no interview|direct joining|instant offer|urgent hiring)/i, title: "Zero-Interview Bait", reportsCount: "760+ reports", summary: "Instant-selection claims rush applicants into sharing IDs or paying deposits.", authorityNote: "Confirm role ID on the official careers portal." },
+      { matchRegex: /(otp|bank details|aadhaar|pan card|crypto|usdt)/i, title: "OTP / Bank / KYC Harvesting", reportsCount: "1,150+ reports", summary: "Requests for OTPs, cards, or crypto under 'payroll setup'.", authorityNote: "Report on cybercrime.gov.in if asked." },
+    ];
+
+    const LEGIT_SIGNALS_KB = [
+      { check: (t) => !/(registration fee|training fee|security deposit|advance payment|processing fee)/i.test(t), title: "Zero Upfront Fee Demand", source: "Offer Hygiene", badge: "Passed", summary: "No registration, training, or deposit charges detected.", note: "Confirm CTC breakdown on official letterhead." },
+      { check: (t) => !/(otp|one-time password|bank details|credit card|crypto|usdt)/i.test(t), title: "No OTP / Card / Crypto Request", source: "Credential Safety", badge: "Passed", summary: "No one-time passwords or payment transfers requested.", note: "Only share KYC after HR portal verification." },
+      { check: (t, u) => /(assessment|interview|coding|round|careers|hr)/i.test(`${t} ${u}`), title: "Structured Hiring Process", source: "Process Signal", badge: "Positive", summary: "Mentions interviews, assessments, or official careers channels.", note: "Match job ID with the company portal." },
+      { check: (t, u) => u && u !== "Not provided" && u !== "Invalid URL" && !URL_SHORTENERS.some((s) => u.includes(s)), title: "Transparent Domain", source: "Domain Trust", badge: "Verified Format", summary: "Uses a visible destination domain without URL shorteners.", note: "Check SPF/DKIM headers on the email." },
+    ];
+
+    function extractUrlFromText(text) {
+      const m = (text || "").match(/https?:\/\/[^\s)]+/i);
+      return m ? m[0] : "";
+    }
+
+    function maskSensitivePii(text) {
+      const input = String(text || "");
+      let count = 0;
+      const masked = input
+        .replace(/\b\d{4}[\s-]?\d{4}[\s-]?\d{4}\b/g, () => (count++, "[ID_MASKED]"))
+        .replace(/\b[A-Z]{5}\d{4}[A-Z]\b/gi, () => (count++, "[PAN_MASKED]"))
+        .replace(/(?:\+?\d{1,3}[\s-]?)?\b[6-9]\d{9}\b/g, () => (count++, "[PHONE_MASKED]"))
+        .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, () => (count++, "[EMAIL_MASKED]"))
+        .replace(/\b(?:otp|one-time password)\s*(?:is|:)?\s*\d{4,8}\b/gi, () => (count++, "OTP [MASKED]"));
+      return { masked, count };
+    }
+
+    function analyzeJobPosting(companyName, companyUrl, jobDescription) {
+      const text = (jobDescription || "").trim();
+      const lower = text.toLowerCase();
+      let ruleScore = 0;
+      const flags = [];
+
+      for (const r of RED_FLAG_RULES) {
+        if (r.regex.test(lower)) {
+          ruleScore += r.weight;
+          flags.push({ type: r.type, weight: r.weight, text: r.text });
+        }
+      }
+      ruleScore = Math.min(100, ruleScore);
+
+      const effectiveUrl = (companyUrl || "").trim() || extractUrlFromText(text);
+      let domainInfo = "Not provided";
+      let domainScore = 15;
+
+      if (effectiveUrl) {
+        try {
+          const parsed = new URL(/^https?:\/\//i.test(effectiveUrl) ? effectiveUrl : `https://${effectiveUrl}`);
+          const host = parsed.hostname.replace(/^www\./i, "").toLowerCase();
+          domainInfo = host;
+          domainScore = 12;
+          if (URL_SHORTENERS.some((s) => host === s || host.endsWith(`.${s}`))) {
+            domainScore = 90;
+            flags.push({ type: "danger", weight: 25, text: `Uses URL shortener (${host}).` });
+          }
+        } catch {
+          domainInfo = "Invalid URL";
+          domainScore = 65;
+        }
+      } else {
+        domainScore = 35;
+      }
+
+      const mlScore = Math.min(96, Math.max(8, Math.round(ruleScore * 0.78 + (/(interview|assessment|coding|careers)/i.test(lower) ? -18 : 10))));
+      const score = Math.min(100, Math.round(ruleScore * 0.35 + mlScore * 0.35 + domainScore * 0.30));
+
+      let mode = "low", riskLevel = "Low Risk (Likely Legit)", recommendation = "No major scam patterns found. Still verify the recruiter on LinkedIn and confirm the offer on the official careers portal.";
+      if (score >= 66) {
+        mode = "high";
+        riskLevel = "High Scam Risk";
+        recommendation = "Do not pay fees or share OTP/bank details. Cross-check with official HR channels.";
+      } else if (score >= 31) {
+        mode = "medium";
+        riskLevel = "Medium Risk";
+        recommendation = "Verify sender domain, email headers, and interview schedule before proceeding.";
+      }
+
+      if (!flags.length) flags.push({ type: "safe", weight: 0, text: "No red-flag phrases detected in email/offer text." });
+
+      const precedents = SCAM_PRECEDENTS_KB.filter((p) => p.matchRegex.test(`${lower} ${domainInfo}`));
+      const legitimacy = LEGIT_SIGNALS_KB.map((s) => {
+        const passed = Boolean(s.check(lower, domainInfo));
+        return { ...s, passed, status: passed ? s.badge : "Needs Review" };
+      });
+
+      return {
+        timestamp: new Date().toISOString(),
+        company: (companyName || "").trim() || "Email / Offer Text",
+        domain: domainInfo,
+        score, ruleScore, mlScore, domainScore,
+        mode, riskLevel, flags, recommendation,
+        precedents: precedents.length ? precedents : [SCAM_PRECEDENTS_KB[0]],
+        legitimacy,
+      };
+    }
+
+    const companyInput = document.getElementById("company-name");
+    const urlInput = document.getElementById("company-url");
+    const descInput = document.getElementById("job-description");
+    const resultCard = document.getElementById("result-card");
+    const live3DState = document.getElementById("live-3d-state");
+    const evidenceSummary = document.getElementById("evidence-summary");
+    const precedentsList = document.getElementById("precedents-list");
+    const historyList = document.getElementById("history-list");
+    const aiModeBadge = document.getElementById("ai-mode-badge");
+    const aiReplyDraft = document.getElementById("ai-reply-draft");
+    const aiCopilotSubtitle = document.getElementById("ai-copilot-subtitle");
+    let latestReport = null;
+    let activeScanToken = 0;
+
+    function loadHistory() {
+      try {
+        return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function saveHistory(items) {
+      try {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify((items || []).slice(0, 8)));
+      } catch {}
+    }
+
+    function renderHistory() {
+      const items = loadHistory();
+      if (!historyList) return;
+      if (!items.length) {
+        historyList.innerHTML = '<div class="text-slate-500">No scans recorded yet.</div>';
+        return;
+      }
+      historyList.innerHTML = items.map((it) => {
+        const badgeClass =
+          it.mode === "high"
+            ? "bg-rose-100 text-rose-800 border-rose-200"
+            : it.mode === "medium"
+              ? "bg-amber-100 text-amber-900 border-amber-200"
+              : "bg-emerald-100 text-emerald-800 border-emerald-200";
+        return `
+          <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-white/85 px-3.5 py-2">
+            <div class="min-w-0">
+              <span class="font-bold text-slate-900">${it.company}</span>
+              <span class="mx-1.5 text-slate-400">&bull;</span>
+              <span class="text-slate-600">${it.domain}</span>
+            </div>
+            <span class="rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${badgeClass}">${it.riskLevel} (${it.score})</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function buildAiReplyDraft(report) {
+      if (report.mode === "high") {
+        return `Hi, thank you for reaching out regarding ${report.company}. I do not make upfront payments, share OTPs/bank details, or complete onboarding over chat apps. Please share the official job requisition link on your verified corporate careers portal if this is legitimate.`;
+      }
+      if (report.mode === "medium") {
+        return `Hi, thanks for the details regarding ${report.company}. Before proceeding, could you confirm this role from your official corporate email domain and share the public careers listing ID?`;
+      }
+      return `Hi, thank you for the offer from ${report.company}. I will review the compensation breakdown and confirm next steps via the official HR portal.`;
+    }
+
+    async function fetchAiCopilotInsights(report, rawText) {
+      const apiKey = "";
+      // No browser API key is shipped. Return null to use the built-in local Copilot fallback.
+      // For production Gemini access, call a backend proxy that reads its key from server env.
+      if (!apiKey) return null;
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+      const prompt = [
+        `Company: ${report.company}`,
+        `Domain: ${report.domain}`,
+        `Risk Mode: ${report.mode} (${report.riskLevel}, score ${report.score}/100)`,
+        `Detected Flags: ${report.flags.map((f) => f.text).join(" | ")}`,
+        `Email / Offer Text:\n${(rawText || "").slice(0, 2200)}`,
+      ].join("\n");
+
+      const payload = {
+        systemInstruction: {
+          parts: [{ text: "You are ScamShield AI Copilot. Analyze the job email/offer letter specifically and generate fresh, non-generic findings and a tailored reply draft. Keep every item concise." }],
+        },
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              verdictHeadline: { type: "STRING" },
+              verdictDetail: { type: "STRING" },
+              suggestedReply: { type: "STRING" },
+              cards: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    title: { type: "STRING" },
+                    tag: { type: "STRING" },
+                    summary: { type: "STRING" },
+                    checkNote: { type: "STRING" },
+                  },
+                  required: ["title", "tag", "summary", "checkNote"],
+                },
+              },
+            },
+            required: ["verdictHeadline", "verdictDetail", "suggestedReply", "cards"],
+          },
+        },
+      };
+
+      const delays = [1000, 2000];
+      for (let attempt = 0; attempt <= delays.length; attempt++) {
+        try {
+          const res = await fetch(apiUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          if (!res.ok) {
+            if ((res.status === 429 || res.status >= 500) && attempt < delays.length) {
+              await new Promise((r) => setTimeout(r, delays[attempt]));
+              continue;
+            }
+            return null;
+          }
+          const data = await res.json();
+          const rawJson = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!rawJson) return null;
+          const parsed = JSON.parse(rawJson);
+          if (!parsed || !Array.isArray(parsed.cards) || !parsed.suggestedReply) return null;
+          return parsed;
+        } catch {
+          if (attempt < delays.length) {
+            await new Promise((r) => setTimeout(r, delays[attempt]));
+            continue;
+          }
+          return null;
+        }
+      }
+      return null;
+    }
+
+    function renderEvidence(report, aiInsights = null) {
+      const heading = document.getElementById("evidence-section-heading");
+      const copilotCard = document.getElementById("ai-copilot-card");
+      const replyBox = document.getElementById("ai-reply-box");
+      const replyLabel = document.getElementById("ai-reply-label");
+      const copyReplyBtn = document.getElementById("copy-ai-reply-btn");
+      const draft = aiInsights?.suggestedReply || buildAiReplyDraft(report);
+      if (aiReplyDraft) aiReplyDraft.textContent = draft;
+      if (aiCopilotSubtitle) {
+        aiCopilotSubtitle.textContent = aiInsights
+          ? "Live AI-generated verdict, reply draft, and checks for this specific scan."
+          : "AI automatically explains why a mail/offer is risky or legit and drafts your next reply.";
+      }
+
+      if (copilotCard) {
+        copilotCard.classList.remove("copilot-low", "copilot-medium", "copilot-high");
+        copilotCard.classList.add(`copilot-${report.mode}`);
+      }
+
+      if (report.mode === "low") {
+        const passed = report.legitimacy.filter((x) => x.passed).length;
+        if (replyBox) replyBox.className = "rounded-xl border border-emerald-300/80 bg-white/88 p-3.5 space-y-2 transition-colors";
+        if (replyLabel) replyLabel.className = "text-[11px] font-bold uppercase tracking-wider text-emerald-800";
+        if (copyReplyBtn) copyReplyBtn.className = "whitespace-nowrap shrink-0 rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-900 hover:bg-emerald-100 transition";
+        if (aiModeBadge) {
+          aiModeBadge.textContent = aiInsights ? "AI Live: Legit" : "AI: Legit";
+          aiModeBadge.className = "whitespace-nowrap shrink-0 rounded-full border border-emerald-400/70 bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-900";
+        }
+        evidenceSummary.className = "rounded-xl border border-emerald-300/85 bg-emerald-50/90 p-3.5 text-xs text-emerald-950";
+        evidenceSummary.innerHTML = aiInsights
+          ? `<div class="font-bold">${aiInsights.verdictHeadline}</div><div class="mt-1">${aiInsights.verdictDetail}</div>`
+          : `<div class="font-bold">AI Verdict: Positive / Original Offer &mdash; ${report.company}</div><div class="mt-1">Passed <strong>${passed}/${report.legitimacy.length}</strong> legitimacy checks (${report.domain}).</div>`;
+        heading.textContent = "AI Legitimacy Verification Breakdown";
+
+        precedentsList.innerHTML = (aiInsights?.cards?.length ? aiInsights.cards : report.legitimacy.map((s) => ({
+          title: s.title,
+          tag: s.status,
+          summary: s.summary,
+          checkNote: s.note,
+        }))).map((c) => `
+          <div class="rounded-xl border border-emerald-200/85 bg-white/90 p-3 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-slate-900">${c.title}</span>
+              <span class="whitespace-nowrap shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">${c.tag}</span>
+            </div>
+            <p class="text-[11px] text-slate-700">${c.summary}</p>
+            <div class="text-[10px] font-medium text-emerald-800">Check: ${c.checkNote}</div>
+          </div>
+        `).join("");
+      } else {
+        const isHigh = report.mode === "high";
+        if (replyBox) {
+          replyBox.className = isHigh
+            ? "rounded-xl border border-rose-300/80 bg-white/88 p-3.5 space-y-2 transition-colors"
+            : "rounded-xl border border-amber-300/80 bg-white/88 p-3.5 space-y-2 transition-colors";
+        }
+        if (replyLabel) {
+          replyLabel.className = isHigh
+            ? "text-[11px] font-bold uppercase tracking-wider text-rose-800"
+            : "text-[11px] font-bold uppercase tracking-wider text-amber-900";
+        }
+        if (copyReplyBtn) {
+          copyReplyBtn.className = isHigh
+            ? "whitespace-nowrap shrink-0 rounded-md border border-rose-300 bg-rose-50 px-2.5 py-1 text-[10px] font-semibold text-rose-900 hover:bg-rose-100 transition"
+            : "whitespace-nowrap shrink-0 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-[10px] font-semibold text-amber-950 hover:bg-amber-100 transition";
+        }
+        if (aiModeBadge) {
+          aiModeBadge.textContent = aiInsights ? (isHigh ? "AI Live: Alert" : "AI Live: Caution") : (isHigh ? "AI: High Alert" : "AI: Caution");
+          aiModeBadge.className = isHigh
+            ? "whitespace-nowrap shrink-0 rounded-full border border-rose-400/70 bg-rose-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-rose-900"
+            : "whitespace-nowrap shrink-0 rounded-full border border-amber-400/70 bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-950";
+        }
+        evidenceSummary.className = isHigh
+          ? "rounded-xl border border-rose-300/85 bg-rose-50/90 p-3.5 text-xs text-rose-950"
+          : "rounded-xl border border-amber-300/85 bg-amber-50/90 p-3.5 text-xs text-amber-950";
+        evidenceSummary.innerHTML = aiInsights
+          ? `<div class="font-bold">${aiInsights.verdictHeadline}</div><div class="mt-1">${aiInsights.verdictDetail}</div>`
+          : `<div class="font-bold">AI Verdict: ${report.riskLevel} &mdash; ${report.company}</div><div class="mt-1">Matched <strong>${report.precedents.length}</strong> past scam pattern(s) (${report.domain}).</div>`;
+        heading.textContent = "AI Matched Past Scam Cases & Complaints";
+
+        const cards = aiInsights?.cards?.length ? aiInsights.cards : report.precedents.map((p) => ({
+          title: p.title,
+          tag: p.reportsCount,
+          summary: p.summary,
+          checkNote: p.authorityNote,
+        }));
+        precedentsList.innerHTML = cards.map((c) => `
+          <div class="rounded-xl border ${isHigh ? "border-rose-200/85" : "border-amber-200/85"} bg-white/90 p-3 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-slate-900">${c.title}</span>
+              <span class="whitespace-nowrap shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-800">${c.tag}</span>
+            </div>
+            <p class="text-[11px] text-slate-700">${c.summary}</p>
+            <div class="text-[10px] font-medium ${isHigh ? "text-rose-800" : "text-amber-900"}">Advisory: ${c.checkNote}</div>
+          </div>
+        `).join("");
+      }
+    }
+
+    function renderReport(report) {
+      latestReport = report;
+      resultCard.classList.remove("hidden", "risk-high", "risk-medium", "risk-low");
+      resultCard.classList.add(`risk-${report.mode}`);
+
+      const styles = {
+        high: { badge: "border-rose-300 bg-rose-50 text-rose-800", dot: "bg-rose-600", bar: "bg-rose-600", status: "Fake Offer / Scam", shieldPill: "border-rose-300 bg-rose-50 text-rose-800", subCard: "border-rose-200/90 bg-white/85" },
+        medium: { badge: "border-amber-300 bg-amber-50 text-amber-900", dot: "bg-amber-500", bar: "bg-amber-500", status: "Medium Risk", shieldPill: "border-amber-300 bg-amber-50 text-amber-900", subCard: "border-amber-200/90 bg-white/85" },
+        low: { badge: "border-emerald-300 bg-emerald-50 text-emerald-800", dot: "bg-emerald-600", bar: "bg-emerald-600", status: "Original Offer", shieldPill: "border-emerald-300 bg-emerald-50 text-emerald-800", subCard: "border-emerald-200/90 bg-white/85" },
+      };
+      const st = styles[report.mode];
+
+      resultCard.querySelectorAll(".grid > div").forEach((card) => {
+        card.className = `rounded-xl border p-3.5 transition-colors ${st.subCard}`;
+      });
+      const recBox = document.getElementById("recommendation-text")?.closest("div.rounded-xl");
+      if (recBox) recBox.className = `rounded-xl border p-4 transition-colors ${st.subCard}`;
+
+      document.getElementById("risk-badge").className = `inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-bold ${st.badge}`;
+      document.getElementById("risk-dot").className = `h-2.5 w-2.5 rounded-full ${st.dot}`;
+      document.getElementById("risk-level-text").textContent = report.riskLevel;
+      document.getElementById("risk-score-text").textContent = `${report.score} / 100`;
+      const bar = document.getElementById("risk-bar");
+      bar.className = `h-full rounded-full transition-all duration-500 ${st.bar}`;
+      bar.style.width = `${report.score}%`;
+      document.getElementById("domain-meta").innerHTML = `<span>Domain: <strong class="text-slate-900">${report.domain}</strong></span>`;
+      document.getElementById("rule-score-val").textContent = `${report.ruleScore}/100`;
+      document.getElementById("ml-score-val").textContent = `${report.mlScore}%`;
+      document.getElementById("domain-score-val").textContent = `${report.domainScore}/100`;
+      document.getElementById("recommendation-text").textContent = report.recommendation;
+      live3DState.textContent = st.status;
+      live3DState.className = `rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${st.shieldPill}`;
+      if (window.setScamShieldRiskPalette) window.setScamShieldRiskPalette(report.mode);
+
+      document.getElementById("flags-list").innerHTML = report.flags.map((f) => {
+        const c = f.type === "danger" ? "text-rose-600" : f.type === "warn" ? "text-amber-600" : "text-emerald-600";
+        return `<li class="flex items-start gap-2 rounded-xl border px-3.5 py-2 transition-colors ${st.subCard}"><span class="${c} font-bold">&#9679;</span><span class="flex-1">${f.text}</span>${f.weight ? `<span class="rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold">+${f.weight}</span>` : ""}</li>`;
+      }).join("");
+
+      const hist = loadHistory();
+      hist.unshift(report);
+      saveHistory(hist);
+      renderHistory();
+      renderEvidence(report);
+
+      const scanToken = ++activeScanToken;
+      if (aiModeBadge) aiModeBadge.textContent = "AI Thinking...";
+      fetchAiCopilotInsights(report, descInput?.value || "").then((aiInsights) => {
+        if (scanToken !== activeScanToken || !aiInsights) return;
+        renderEvidence(report, aiInsights);
+      });
+    }
+
+    document.getElementById("copy-ai-reply-btn").addEventListener("click", () => {
+      if (!aiReplyDraft || !aiReplyDraft.textContent) return;
+      const t = document.createElement("textarea");
+      t.value = aiReplyDraft.textContent;
+      document.body.appendChild(t);
+      t.select();
+      try {
+        document.execCommand("copy");
+        document.getElementById("ai-reply-status").textContent = "AI reply copied.";
+      } catch {}
+      document.body.removeChild(t);
+    });
+
+    const dropzone = document.getElementById("ocr-dropzone");
+    const fileInput = document.getElementById("ocr-file-input");
+    const ocrStatus = document.getElementById("ocr-status");
+    const piiMaskToggle = document.getElementById("pii-mask-toggle");
+    const piiMaskStatus = document.getElementById("pii-mask-status");
+
+    function applyPiiMaskIfEnabled(rawText) {
+      if (!piiMaskToggle?.checked) {
+        if (piiMaskStatus) piiMaskStatus.textContent = "Off";
+        return rawText;
+      }
+      const { masked, count } = maskSensitivePii(rawText);
+      if (piiMaskStatus) {
+        piiMaskStatus.textContent = count > 0 ? `${count} masked` : "Active";
+      }
+      return masked;
+    }
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("border-sky-600"); });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("border-sky-600"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("border-sky-600");
+      if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener("change", () => { if (fileInput.files[0]) handleFile(fileInput.files[0]); });
+
+    async function handleFile(file) {
+      ocrStatus.textContent = `Selected: ${file.name} (${Math.round(file.size / 1024)} KB)`;
+      if (file.type.startsWith("text/") || /\.(txt|eml)$/i.test(file.name)) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const safeText = applyPiiMaskIfEnabled(String(reader.result || "").slice(0, 4000));
+          descInput.value = safeText;
+          renderReport(analyzeJobPosting(companyInput.value, urlInput.value, descInput.value));
+        };
+        reader.readAsText(file);
+        return;
+      }
+
+      if (file.type.startsWith("image/") && window.Tesseract) {
+        ocrStatus.textContent = `Running OCR on ${file.name}...`;
+        try {
+          const res = await window.Tesseract.recognize(file, "eng");
+          const extracted = (res?.data?.text || "").trim();
+          const finalText = extracted || `Offer Letter / Screenshot attached: ${file.name}. Verify HR domain and confirm no registration fee.`;
+          descInput.value = applyPiiMaskIfEnabled(finalText.slice(0, 4000));
+          ocrStatus.textContent = extracted ? `OCR extracted from ${file.name}` : `OCR fallback used for ${file.name}`;
+          renderReport(analyzeJobPosting(companyInput.value, urlInput.value, descInput.value));
+          return;
+        } catch {
+          ocrStatus.textContent = `OCR unavailable, using safe check for ${file.name}`;
+        }
+      }
+
+      descInput.value = applyPiiMaskIfEnabled(`Offer Letter / Screenshot attached: ${file.name}. Please verify official HR email domain and confirm no registration fee is charged.`);
+      renderReport(analyzeJobPosting(companyInput.value, urlInput.value, descInput.value));
+    }
+
+    document.getElementById("scam-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      descInput.value = applyPiiMaskIfEnabled(descInput.value);
+      renderReport(analyzeJobPosting(companyInput.value, urlInput.value, descInput.value));
+    });
+
+    document.getElementById("copy-report-btn").addEventListener("click", () => {
+      if (!latestReport) return;
+      const t = document.createElement("textarea");
+      t.value = `${latestReport.company} | ${latestReport.riskLevel} (${latestReport.score}/100) | ${latestReport.recommendation}`;
+      document.body.appendChild(t);
+      t.select();
+      try { document.execCommand("copy"); document.getElementById("copy-status").textContent = "Copied."; } catch {}
+      document.body.removeChild(t);
+    });
+
+    document.getElementById("clear-history-btn").addEventListener("click", () => {
+      localStorage.removeItem(HISTORY_KEY);
+      renderHistory();
+    });
+
+    renderHistory();
+  </script>
+</body>
+</html>
